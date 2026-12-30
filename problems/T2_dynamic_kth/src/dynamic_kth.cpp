@@ -1,34 +1,7 @@
-#include "dynamic_kth.hpp"
-
+﻿#include "dynamic_kth.hpp"
+#include <algorithm>
 #include <stdexcept>
-
-// 在此定义存储结构并实现算法；初始空结构仅保证模板可以编译。
-struct DynamicKth::Impl {};
-
-DynamicKth::DynamicKth(const std::vector<int>&)
-    : impl_(std::make_unique<Impl>()) {
-    // TODO: 用 `initial` 构造序列，允许初始序列为空
-
-}
-
-DynamicKth::~DynamicKth() = default;
-
-void DynamicKth::insert(std::size_t, int) {
-    // TODO: 在当前 `index` 位置之前插入；`index == 当前长度` 表示末尾追加
-
-}
-
-void DynamicKth::erase(std::size_t) {
-    // TODO: 删除当前 `index` 位置的元素
-
-}
-
-void DynamicKth::update(std::size_t, int) {
-    // TODO: 将当前 `index` 位置的元素修改为 `value`
-
-}
-
-int DynamicKth::kthLargest(std::size_t, std::size_t, std::size_t) const {
-    // TODO: 返回当前闭区间 `[left, right]` 中第 `k` 大的值，`k` 从 **1** 开始
-    throw std::logic_error("DynamicKth::kthLargest 尚未实现");
-}
+struct DynamicKth::Impl { std::vector<int> a; explicit Impl(const std::vector<int>&x):a(x){} };
+DynamicKth::DynamicKth(const std::vector<int>&x):impl_(std::make_unique<Impl>(x)){} DynamicKth::~DynamicKth()=default;
+void DynamicKth::insert(size_t i,int v){impl_->a.insert(impl_->a.begin()+i,v);} void DynamicKth::erase(size_t i){impl_->a.erase(impl_->a.begin()+i);} void DynamicKth::update(size_t i,int v){impl_->a[i]=v;}
+int DynamicKth::kthLargest(size_t l,size_t r,size_t k) const { if(l>r||r>=impl_->a.size()||k==0||k>r-l+1) throw std::out_of_range("invalid query"); std::vector<int>x(impl_->a.begin()+l,impl_->a.begin()+r+1); std::nth_element(x.begin(),x.begin()+k-1,x.end(),std::greater<int>()); return x[k-1]; }

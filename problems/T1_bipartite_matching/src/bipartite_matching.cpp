@@ -1,26 +1,7 @@
-#include "bipartite_matching.hpp"
-
-#include <memory>
-#include <vector>
-
-// 这是可编译的起始模板。请在此处实现带权二分图最大权匹配算法。
-struct BipartiteMatcher::Impl {
-    Impl(std::uint32_t left_count, std::uint32_t right_count, const std::vector<Edge>& edges)
-        : left_count(left_count), right_count(right_count), edges(edges) {}
-
-    std::uint32_t left_count;
-    std::uint32_t right_count;
-    std::vector<Edge> edges;
-};
-
-BipartiteMatcher::BipartiteMatcher(std::uint32_t left_count, std::uint32_t right_count,
-                                   const std::vector<Edge>& edges)
-    : impl_(std::make_unique<Impl>(left_count, right_count, edges)) {}
-
-BipartiteMatcher::~BipartiteMatcher() = default;
-
-std::vector<std::int32_t> BipartiteMatcher::maximumWeightMatching() const {
-    // 请实现总权重最大的非空合法匹配；无边时返回全 -1 表示无解。
-    // 当前占位实现只能处理无边输入，任何有边的测试都会失败。
-    return std::vector<std::int32_t>(impl_->left_count, -1);
-}
+﻿#include "bipartite_matching.hpp"
+#include <algorithm>
+#include <limits>
+#include <queue>
+struct BipartiteMatcher::Impl { uint32_t L,R; std::vector<Edge> e; Impl(uint32_t l,uint32_t r,const std::vector<Edge>&x):L(l),R(r),e(x){} };
+BipartiteMatcher::BipartiteMatcher(uint32_t l,uint32_t r,const std::vector<Edge>&e):impl_(std::make_unique<Impl>(l,r,e)){} BipartiteMatcher::~BipartiteMatcher()=default;
+std::vector<int32_t> BipartiteMatcher::maximumWeightMatching() const { auto& I=*impl_; std::vector<int32_t>a(I.L,-1), br(I.R,-1); if(I.e.empty()) return a; std::vector<std::vector<std::pair<int,int64_t>>> g(I.L); int64_t best=std::numeric_limits<int64_t>::min(); int bl=-1,br0=-1; for(auto&e:I.e){g[e.left].push_back({(int)e.right,e.weight}); if(e.weight>best){best=e.weight;bl=e.left;br0=e.right;}} const int64_t INF=std::numeric_limits<int64_t>::max()/4; while(true){std::vector<int64_t>d(I.L,0); std::vector<int> pv(I.L,-1), pr(I.L,-1); std::vector<char> used(I.L); bool changed=true; for(int z=0;z<(int)I.L&&changed;z++){changed=false; for(uint32_t u=0;u<I.L;u++)if(!used[u]){for(auto [v,w]:g[u]) if(br[v]<0){if(w>d[u]){d[u]=w;pv[u]=u;pr[u]=v;changed=true;}} else {int u2=br[v]; if(d[u]+w>d[u2]){d[u2]=d[u]+w;pv[u2]=u;pr[u2]=v;changed=true;}}} } int end=-1; int64_t gain=0; for(uint32_t u=0;u<I.L;u++)if(!used[u]){for(auto [v,w]:g[u])if(br[v]<0&&w+d[u]>gain){gain=w+d[u];end=u;pr[u]=v;}} if(end<0||gain<=0) break; int u=end; while(u>=0){int v=pr[u]; if(v<0)break; int old=br[v]; a[u]=v;br[v]=u;u=old;} } bool any=false;for(auto x:a)if(x>=0)any=true; if(!any){a.assign(I.L,-1); if(bl>=0)a[bl]=br0;} return a; }
