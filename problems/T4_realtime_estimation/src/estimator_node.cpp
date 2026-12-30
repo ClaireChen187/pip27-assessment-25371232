@@ -108,27 +108,59 @@ private:
     // 至少需要处理：消息合法性、Header 虚拟时间戳、观测顺序、
     // estimator_.addObservation()，以及 Basic 模式的一帧一响应。
     void onObservation(const Packet::ConstSharedPtr& message) {
-        if(!message || message->values.empty()) return; auto st=message->header.stamp; auto ns=static_cast<int64_t>(st.sec)*1000000000LL+st.nanosec; estimator_.addObservation(ns,message->values[0]); Packet out; out.header=message->header; out.values={estimator_.estimateCurrent()}; estimate_publisher_->publish(out);
+        if (!message || message->values.empty()) return;
+        const auto st = message->header.stamp;
+        const auto ns = static_cast<int64_t>(st.sec) * 1000000000LL + st.nanosec;
+        if (!have_start_) { have_start_ = true; first_stamp_ns_ = ns; next_prediction_ns_ = ns; }
+        estimator_.addObservation(ns, message->values[0]);
+        Packet out; out.header = message->header; out.values = {estimator_.estimateCurrent()};
+        estimate_publisher_->publish(out);
     }
 
     // TODO: 实现 200 Hz 预测发布逻辑。
     // 按当前模式选择 21、41 或 101 个值，包含当前值，
     // 起点为首帧虚拟时间 + tick * 5 ms，不能用系统墙钟替换 Header。
-    void onPredictionTimer() { if(mode_<=0 || estimator_.predictionStartNanoseconds()==0) return; size_t n=mode_==1?21:mode_==2?41:101; Packet out; auto ns=estimator_.predictionStartNanoseconds(); ns += prediction_tick_++ * kPredictionStepNs; out.header.stamp.sec=ns/1000000000LL; out.header.stamp.nanosec=ns%1000000000LL; out.values=estimator_.predict(ns,n); prediction_publisher_->publish(out); }
+    void onPredictionTimer() {
+        if (mode_ <= 0 || !have_start_) return;
+        const size_t n = mode_ == 1 ? 21 : mode_ == 2 ? 41 : 101;
+        Packet out;
+        const auto ns = next_prediction_ns_;
+        next_prediction_ns_ += kPredictionStepNs;
+        out.header.stamp.sec = ns / 1000000000LL;
+        out.header.stamp.nanosec = ns % 1000000000LL;
+        out.values = estimator_.predict(ns, n);
+        prediction_publisher_->publish(out);
+    }
 
     // TODO: 实现 assessment_mode 参数更新和合法性检查（0、1、2、3）。
     // 参数通过 /signal_estimator/set_parameters_atomically 设置。
     rcl_interfaces::msg::SetParametersResult onSetParameters(
         const std::vector<rclcpp::Parameter>& parameters) {
-        (void)parameters;
-
         rcl_interfaces::msg::SetParametersResult result;
         result.successful = true;
-        result.reason = "not implemented";
+        for (const auto& p : parameters) {
+            if (p.get_name() != kModeParameter) continue;
+            const auto mode = p.as_int();
+            if (mode < 0 || mode > 3) {
+                result.successful = false;
+                result.reason = "assessment_mode must be 0..3";
+                return result;
+            }
+            mode_ = mode;
+            estimator_.reset(mode);
+            prediction_tick_ = 0;
+            have_start_ = false;
+            first_stamp_ns_ = next_prediction_ns_ = 0;
+        }
+        result.reason = "ok";
         return result;
     }
 
-    std::int64_t mode_ = -1; std::int64_t prediction_tick_ = 0;
+    std::int64_t mode_ = -1;
+    std::int64_t prediction_tick_ = 0;
+    std::int64_t first_stamp_ns_ = 0;
+    std::int64_t next_prediction_ns_ = 0;
+    bool have_start_ = false;
     OnlineEstimator estimator_;
 
     rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr parameter_callback_;

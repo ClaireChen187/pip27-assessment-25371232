@@ -1,5 +1,6 @@
 ﻿#include "signal_identifier.hpp"
-#include <vector><cmath>
+#include <vector>
+#include <cmath>
 #include <algorithm>
 struct SignalIdentifier::Impl { SignalMode mode; double sigma; std::vector<double> t,y; Impl(SignalMode m,double s):mode(m),sigma(s){} };
 SignalIdentifier::SignalIdentifier(SignalMode m,double s):impl_(std::make_unique<Impl>(m,s)){} SignalIdentifier::~SignalIdentifier()=default;
